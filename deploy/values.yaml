@@ -1,0 +1,29 @@
+# Standalone deployment values for the generic spring-app chart.
+# The pipeline overrides image.repository and image.tag.
+
+image:
+  pullPolicy: IfNotPresent
+
+service:
+  enabled: true
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+tests:
+  enabled: true
+
+env:
+  # Downward API: expoe o nome do pod para o endpoint /whoami.
+  - name: POD_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name

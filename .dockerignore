@@ -1,0 +1,8 @@
+target/
+.git/
+.github/
+reports/
+.env
+*.log
+.pipeline/
+.chart/

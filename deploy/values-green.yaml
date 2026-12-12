@@ -1,0 +1,30 @@
+# Green track. The stable Service is managed by the spring-router chart.
+track: green
+service:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+tests:
+  enabled: true
+
+env:
+  # Downward API: expoe o nome do pod para o endpoint /whoami.
+  - name: POD_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: metadata.name
+
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  # A50 tem ~850MB livres com 2 pods: 2 replicas so na trilha ativa (a outra
+  # fica no minimo por falta de trafego).
+  maxReplicas: 2
+  targetCPUUtilizationPercentage: 70

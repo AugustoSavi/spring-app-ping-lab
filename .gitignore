@@ -1,0 +1,8 @@
+target/
+reports/
+.env
+.env.local
+*.log
+# Checkouts auxiliares do workflow (nunca versionar)
+.pipeline/
+.chart/
