@@ -57,9 +57,14 @@ flags: README do repositório pipeline (`PIPELINE_REPO` na tabela abaixo).
 
 ## Workflow do GitHub Actions
 
-`.github/workflows/pipeline.yml` depende de dois repositórios externos:
+`.github/workflows/pipeline.yml` depende de dois repositórios externos. Os
+valores abaixo já são os **defaults embutidos no bloco `env:` do workflow** —
+nenhuma variable precisa ser criada no GitHub. Se você criar uma variable de
+mesmo nome em *Settings → Secrets and variables → Actions → Variables*, ela
+**sobrescreve** o default (override), útil para trocar ref/namespace sem
+editar o YAML:
 
-| Variable | Exemplo | Uso |
+| Variable (default no workflow) | Exemplo | Uso |
 | --- | --- | --- |
 | `PIPELINE_REPO` | `AugustoSavi/spring-pipeline-lab` | repositório com `scripts/` na raiz. |
 | `PIPELINE_REF` | `main` (fixe uma tag após o 1º release) | ref do pipeline. |
