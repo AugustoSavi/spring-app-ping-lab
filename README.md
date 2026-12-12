@@ -7,6 +7,7 @@ variáveis — nada aqui referencia caminho de pasta irmã.
 ```text
 . (raiz deste repo)
 ├── Dockerfile              # build multi-stage (Maven -> JRE Alpine), UID 65532
+├── maven-settings.xml      # mirror do Maven Central (Google) p/ evitar HTTP 429
 ├── pom.xml                 # Spring Boot 4.2.0, Java 21
 ├── src/main/java/...        # GET /ping -> pong; GET /whoami -> pong from <pod>
 ├── src/test/java/...        # integração de /ping e /whoami
@@ -14,7 +15,7 @@ variáveis — nada aqui referencia caminho de pasta irmã.
 │   ├── values.yaml          # standalone (Service próprio)
 │   ├── values-blue.yaml     # trilha blue (Service desligado)
 │   └── values-green.yaml    # trilha green (Service desligado)
-└── .github/workflows/       # pipeline (usa os repos pipeline e charts)
+└── .github/workflows/       # build.yml, deploy.yml, promote.yml (ver abaixo)
 ```
 
 ## Rodar localmente
@@ -57,17 +58,24 @@ flags: README do repositório pipeline (`PIPELINE_REPO` na tabela abaixo).
 
 ## Workflow do GitHub Actions
 
-`.github/workflows/pipeline.yml` depende de dois repositórios externos. Os
-valores abaixo já são os **defaults embutidos no bloco `env:` do workflow** —
-nenhuma variable precisa ser criada no GitHub. Se você criar uma variable de
-mesmo nome em *Settings → Secrets and variables → Actions → Variables*, ela
-**sobrescreve** o default (override), útil para trocar ref/namespace sem
-editar o YAML:
+São três workflows-caller em `.github/workflows/` que chamam os **reusable
+workflows** (`workflow_call`) mantidos no repositório `spring-pipeline-lab`
+(`.github/workflows/build.yml`, `deploy.yml`, `promote.yml` — templates
+desses callers em `spring-pipeline-lab/examples/workflows/`). Este repo só
+define os gatilhos e passa inputs/secrets; nenhuma lógica de pipeline mora
+aqui. Os callers fazem checkout do pipeline/charts via inputs. O repositório
+do pipeline é **sempre** `AugustoSavi/spring-pipeline-lab` (hardcode nos
+callers); a `pipeline_ref` segue a branch do caller (push/dispatch:
+`github.ref_name`; PR: branch base), então crie a branch correspondente no
+repo do pipeline ou defina a variable `PIPELINE_REF` para forçar outra ref.
+As demais variables abaixo também têm defaults embutidos — nenhuma precisa
+ser criada no GitHub. Se você criar uma variable de mesmo nome em
+*Settings → Secrets and variables → Actions → Variables*, ela **sobrescreve**
+o default (override), útil para trocar ref/namespace sem editar o YAML:
 
 | Variable (default no workflow) | Exemplo | Uso |
 | --- | --- | --- |
-| `PIPELINE_REPO` | `AugustoSavi/spring-pipeline-lab` | repositório com `scripts/` na raiz. |
-| `PIPELINE_REF` | `main` (fixe uma tag após o 1º release) | ref do pipeline. |
+| `PIPELINE_REF` | branch do caller (push/dispatch: `ref_name`; PR: base) | ref dos scripts do pipeline; crie a branch homônima no pipeline ou sobrescreva com esta variable. `PIPELINE_REPO` é hardcode (`AugustoSavi/spring-pipeline-lab`). |
 | `PIPELINE_SUBPATH` | vazio (repo pipeline na raiz) | subpasta do pipeline, só p/ monorepo legado. |
 | `CHART_REPO` | `AugustoSavi/spring-charts-lab` | repositório com os charts. |
 | `CHART_REF` | `main` (fixe uma tag após o 1º release) | ref dos charts. |
@@ -88,9 +96,25 @@ Secrets:
 | `PHONE_SSH_PRIVATE_KEY` | chave dedicada do CI. |
 | `PHONE_SSH_KNOWN_HOSTS` | linha conferida do `known_hosts`. |
 
-Comportamento:
+Comportamento (cada job/etapa só roda se o anterior tiver sucesso):
 
-- `pull_request`: testa, constrói ARM64 e escaneia; não publica nem faz deploy.
-- `push` em `main`: testa, constrói, escaneia e publica no Zot; não faz deploy.
-- `workflow_dispatch` com `deploy=true`: publica e faz deploy da trilha
-  escolhida; `promote=true` aponta o `spring-router` para a trilha.
+- **`build.yml`** — release da imagem. Jobs encadeados
+  `test → build → scan → publish` (cada `needs` o anterior; a imagem é
+  passada entre jobs como artefato):
+  - `pull_request`: testa, constrói ARM64 e escaneia; **não publica**.
+  - `push` em **qualquer branch** (paths do `build.yml`): testa, constrói e
+    escaneia; **só o push em `main`** publica no Zot (tag = SHA do commit).
+  - `workflow_dispatch` (qualquer branch) com `publish=true`: mesmo fluxo de
+    release, manual.
+- **`deploy.yml`** — *manual, só `workflow_dispatch`*. Rode **depois** que o
+  build termina com sucesso. Implanta a imagem **já publicada** na trilha
+  escolhida (`track`, default `green`); `image_tag` vazio usa o SHA do commit
+  selecionado no dispatch (o mesmo tag do build). Não mexe no router.
+- **`promote.yml`** — *manual, só `workflow_dispatch`*. Rode **depois** do
+  deploy. Aponta o `spring-router` para a trilha escolhida sem reimplantar a
+  app (`pipeline.sh --promote-only`).
+
+Deploy e promote compartilham o mesmo `concurrency.group`, então nunca
+rodam ao mesmo tempo na mesma ref — um espera o outro. O build usa cache do
+Maven (`actions/cache`) e mirror do Maven Central (`maven-settings.xml` +
+retry com backoff no `01-test.sh`) para não falhar com HTTP 429.

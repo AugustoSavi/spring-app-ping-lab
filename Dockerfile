@@ -4,9 +4,12 @@
 # platform-independent JAR. The runtime stage runs on the target platform.
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /src
-COPY pom.xml .
+COPY pom.xml maven-settings.xml ./
 COPY src ./src
-RUN mvn -B -ntp -q package -DskipTests
+# Cache mount do repositório Maven local (mais rápido em rebuilds locais) e
+# settings com o mirror do Maven Central (AGENTS.md §7.6: HTTP 429 em CI).
+RUN --mount=type=cache,id=maven-repository,target=/root/.m2/repository,sharing=locked \
+  mvn -B -ntp -q -s ./maven-settings.xml package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
 # Pick up patched Alpine packages (busybox/openssl/sqlite) available in the
