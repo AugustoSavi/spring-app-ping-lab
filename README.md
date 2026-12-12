@@ -15,7 +15,7 @@ variáveis — nada aqui referencia caminho de pasta irmã.
 │   ├── values.yaml          # standalone (Service próprio)
 │   ├── values-blue.yaml     # trilha blue (Service desligado)
 │   └── values-green.yaml    # trilha green (Service desligado)
-└── .github/workflows/       # build.yml, deploy.yml, promote.yml (ver abaixo)
+└── .github/workflows/       # build.yml, deploy.yml, hpa.yml, promote.yml (ver abaixo)
 ```
 
 ## Rodar localmente
@@ -58,10 +58,10 @@ flags: README do repositório pipeline (`PIPELINE_REPO` na tabela abaixo).
 
 ## Workflow do GitHub Actions
 
-São três workflows-caller em `.github/workflows/` que chamam os **reusable
+São quatro workflows-caller em `.github/workflows/` que chamam os **reusable
 workflows** (`workflow_call`) mantidos no repositório `spring-pipeline-lab`
-(`.github/workflows/build.yml`, `deploy.yml`, `promote.yml` — templates
-desses callers em `spring-pipeline-lab/examples/workflows/`). Este repo só
+(`.github/workflows/build.yml`, `deploy.yml`, `hpa.yml`, `promote.yml` —
+templates desses callers em `spring-pipeline-lab/examples/workflows/`). Este repo só
 define os gatilhos e passa inputs/secrets; nenhuma lógica de pipeline mora
 aqui. Os callers fazem checkout do pipeline/charts via inputs. O repositório
 do pipeline é **sempre** `AugustoSavi/spring-pipeline-lab` (hardcode nos
@@ -113,8 +113,15 @@ Comportamento (cada job/etapa só roda se o anterior tiver sucesso):
 - **`promote.yml`** — *manual, só `workflow_dispatch`*. Rode **depois** do
   deploy. Aponta o `spring-router` para a trilha escolhida sem reimplantar a
   app (`pipeline.sh --promote-only`).
+- **`hpa.yml`** — *manual, só `workflow_dispatch`*. Altera o **número mínimo
+  de pods** (`minReplicas`) da trilha já implantada, sem reimplantar a app
+  (`pipeline.sh --hpa-only`, `helm upgrade --reuse-values` — imagem e values
+  atuais preservados). Inputs: `track`, `min_replicas` (default 1),
+  `max_replicas` e `target_cpu` (0 = manter o atual; se o max atual for menor
+  que o novo mínimo, o max é ajustado para o mínimo). Cuidado no A50: o
+  mínimo vale **por trilha** — mais de 1 só faz sentido na trilha ativa.
 
-Deploy e promote compartilham o mesmo `concurrency.group`, então nunca
+Deploy, promote e HPA compartilham o mesmo `concurrency.group`, então nunca
 rodam ao mesmo tempo na mesma ref — um espera o outro. O build usa cache do
 Maven (`actions/cache`) e mirror do Maven Central (`maven-settings.xml` +
 retry com backoff no `01-test.sh`) para não falhar com HTTP 429.
