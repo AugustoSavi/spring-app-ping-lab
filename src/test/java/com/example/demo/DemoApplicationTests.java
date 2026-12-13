@@ -43,4 +43,35 @@ class DemoApplicationTests {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).startsWith("pong from ");
     }
+
+    @Test
+    void correlationIdEchoedAndGenerated() throws Exception {
+        var client = HttpClient.newHttpClient();
+        var withHeader = client.send(HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + "/ping"))
+            .header("X-Correlation-Id", "test-corr-42").GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+        assertThat(withHeader.headers().firstValue("X-Correlation-Id")).contains("test-corr-42");
+
+        var generated = client.send(HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + "/ping"))
+            .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(generated.headers().firstValue("X-Correlation-Id")).isPresent();
+    }
+
+    @Test
+    void actuatorHealthAndPrometheus() throws Exception {
+        var client = HttpClient.newHttpClient();
+        var health = client.send(HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + "/actuator/health"))
+            .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(health.statusCode()).isEqualTo(200);
+        assertThat(health.body()).contains("\"UP\"");
+
+        var prometheus = client.send(HttpRequest.newBuilder(
+                URI.create("http://127.0.0.1:" + port + "/actuator/prometheus"))
+            .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(prometheus.statusCode()).isEqualTo(200);
+        assertThat(prometheus.body()).contains("jvm_memory_used_bytes");
+    }
 }

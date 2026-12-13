@@ -9,8 +9,10 @@ variáveis — nada aqui referencia caminho de pasta irmã.
 ├── Dockerfile              # build multi-stage (Maven -> JRE Alpine), UID 65532
 ├── maven-settings.xml      # mirror do Maven Central (Google) p/ evitar HTTP 429
 ├── pom.xml                 # Spring Boot 4.2.0, Java 21
-├── src/main/java/...        # GET /ping -> pong; GET /whoami -> pong from <pod>
-├── src/test/java/...        # integração de /ping e /whoami
+├── src/main/java/...        # PingController: GET /ping -> pong; GET /whoami -> pong from <pod>
+├── src/main/resources/      # application.yml (Actuator/Micrometer) + openapi.yaml (contrato)
+├── src/test/...             # integração, contrato OpenAPI (drift) e suíte Karate (ping.feature)
+├── dashboard/               # dashboard Grafana (importar no Grafana do homelab)
 ├── deploy/                  # values do app para o chart spring-app
 │   ├── values.yaml          # standalone (Service próprio)
 │   ├── values-blue.yaml     # trilha blue (Service desligado)
@@ -41,6 +43,33 @@ APP_DIR="$PWD" IMAGE_REPO=localhost:5000/spring-app \
 docker run --rm -p 8080:8080 localhost:5000/spring-app:<tag>
 curl http://127.0.0.1:8080/ping
 ```
+
+## Contrato da API, observabilidade e testes
+
+- **OpenAPI (API-first):** a fonte da verdade é
+  `src/main/resources/openapi.yaml` (paths `/ping` e `/whoami`, respostas
+  `text/plain`, header `X-Correlation-Id`). O springdoc serve a spec gerada
+  em `/v3/api-docs` (Swagger UI em `/swagger-ui.html`) a partir das
+  anotações do `PingController`; `OpenApiContractTests` compara a spec
+  servida com o YAML versionado e **falha o build em caso de drift**
+  (paths, operationIds, título/versão e exemplos do 200).
+- **Testes:** além da integração Spring (`/ping`, `/whoami`),
+  correlation-id e Actuator, a suíte **Karate**
+  (`src/test/resources/com/example/demo/karate/ping.feature`, runner
+  `PingKarateTest`) sobe a app numa porta aleatória e exercita o contrato
+  HTTP real: corpo/headers, 404, `/actuator/health` UP, endpoint
+  Prometheus e o próprio `openapi.yaml`.
+- **Actuator/Micrometer:** exposições `health,info,metrics,prometheus`
+  (detalhes do health desligados); histograma de `http.server.requests`
+  habilitado para p95/p99 no Prometheus. Logs incluem o correlation-id
+  no MDC (filtro `CorrelationIdFilter`, ecoa/gera `X-Correlation-Id`).
+  Atenção: `application.yml` exige SnakeYAML em **runtime** (Boot 4 não
+  o traz por padrão) — a dependência é compile-scope de propósito.
+- **Dashboard:** importe `dashboard/spring-ping-lab-dashboard.json` no
+  Grafana do homelab (Prometheus já raspa o job `spring-app` via
+  forwarder da tailnet — ver README de `monitoring/` no repo
+  `home-server`): taxa de requisições, p95 por URI, erro 5xx, heap JVM
+  e CPU do processo.
 
 ## Pipeline completo
 

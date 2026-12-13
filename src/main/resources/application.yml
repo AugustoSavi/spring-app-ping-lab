@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: spring-ping-lab
+
+server:
+  port: 8080
+
+# Observability (item: Actuator/Micrometer): health/info for probes and
+# humans, metrics + prometheus for scraping. In this homelab the app is
+# only reachable on the LAN/tailnet; never expose Actuator publicly.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    enable:
+      http: true
+      tomcat: true
+      jvm: true
+      system: true
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+# springdoc serves the generated spec at /v3/api-docs and Swagger UI at
+# /swagger-ui.html. paths-to-match pins the contract surface to the two
+# business endpoints (Actuator stays out of the public API contract).
+springdoc:
+  paths-to-match: /ping, /whoami
+  swagger-ui:
+    path: /swagger-ui.html
+
+# Correlation id in every request log line (MDC set by CorrelationIdFilter).
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%X{correlationId:-}] %logger{36} - %msg%n"

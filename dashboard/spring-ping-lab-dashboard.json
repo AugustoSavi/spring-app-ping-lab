@@ -1,0 +1,138 @@
+{
+  "title": "Spring Ping Lab (homelab A50)",
+  "uid": "spring-ping-lab",
+  "description": "HTTP rate/latency/errors, JVM heap, process CPU and scrape health for the spring-ping-lab app. Metrics come from Spring Boot Actuator/Micrometer scrapped by Prometheus (job spring-app). Import: Grafana -> Dashboards -> New -> Import -> upload this file -> select the Prometheus datasource.",
+  "tags": ["spring-boot", "micrometer", "homelab", "k3s"],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "version": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "regex": "",
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "uri",
+        "label": "URI",
+        "type": "custom",
+        "query": "/ping,/whoami",
+        "current": { "selected": true, "text": ["/ping", "/whoami"], "value": ["/ping", "/whoami"] },
+        "multi": true,
+        "includeAll": false,
+        "options": []
+      }
+    ]
+  },
+  "annotations": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Alvo Prometheus (up)",
+      "description": "1 = Prometheus esta raspando /actuator/prometheus com sucesso.",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "value": "0", "result": { "text": "DOWN", "color": "red" } },
+            { "type": "value", "value": "1", "result": { "text": "UP", "color": "green" } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        },
+        "overrides": []
+      },
+      "targets": [{ "refId": "A", "expr": "up{job=\"spring-app\"}", "legendFormat": "up" }],
+      "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "auto", "textMode": "name" }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Taxa de requisicoes HTTP (req/s)",
+      "description": "Requisicoes por segundo por resultado (outcome), todas as URIs.",
+      "gridPos": { "h": 8, "w": 12, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (rate(http_server_requests_seconds_count{application=\"spring-ping-lab\",uri=~\"$uri\"}[2m]))",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Latencia HTTP p95 por URI (s)",
+      "description": "Histograma http_server_requests_seconds_bucket (percentiles-histogram habilitado no application.yml).",
+      "gridPos": { "h": 8, "w": 12, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, uri) (rate(http_server_requests_seconds_bucket{application=\"spring-ping-lab\",uri=~\"$uri\"}[2m])))",
+          "legendFormat": "{{uri}} p95"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Taxa de erro HTTP 5xx (%)",
+      "description": "Fracao de respostas 5xx sobre o total (janela de 2m).",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(rate(http_server_requests_seconds_count{application=\"spring-ping-lab\",status=~\"5..\"}[2m])) / sum(rate(http_server_requests_seconds_count{application=\"spring-ping-lab\"}[2m]))",
+          "legendFormat": "5xx %"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "JVM heap usada (bytes)",
+      "gridPos": { "h": 8, "w": 9, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "jvm_memory_used_bytes{application=\"spring-ping-lab\",area=\"heap\"}",
+          "legendFormat": "{{instance}} heap"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "CPU do processo (%)",
+      "description": "process_cpu_usage e a fracao de 1 core; multiplicado por 100 p/ %. Correlaciona com o HPA (target 70% do request de 100m).",
+      "gridPos": { "h": 8, "w": 9, "x": 21, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * process_cpu_usage{application=\"spring-ping-lab\"}",
+          "legendFormat": "{{instance}} cpu"
+        }
+      ]
+    }
+  ]
+}
