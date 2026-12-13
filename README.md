@@ -150,8 +150,10 @@ Comportamento (cada job/etapa só roda se o anterior tiver sucesso):
   que o novo mínimo, o max é ajustado para o mínimo). Cuidado no A50: o
   mínimo vale **por trilha** — mais de 1 só faz sentido na trilha ativa.
 
-- **`load-test.yml`** — *manual, só `workflow_dispatch`*. Roda k6 contra a
-  app implantada (tailnet) coletando snapshots do cluster e publica o
+- **`load-test.yml`** — *manual, só `workflow_dispatch`*. Roda o cenário k6
+  do repo próprio `k6-app-ping-lab` (`scenarios/ping-load.js`, via reusable
+  genérico do pipeline) contra a app implantada (tailnet) coletando
+  snapshots do cluster e publica o
   **relatório de escala** (`scale-report.md`: p95/p99, réplicas observadas,
   tempo até o scale-out, pico de CPU) como artefato da run. Não implanta
   nem altera o HPA — para provocar escala com `minReplicas=1`, rode com
