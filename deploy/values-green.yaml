@@ -28,3 +28,10 @@ autoscaling:
   # fica no minimo por falta de trafego).
   maxReplicas: 2
   targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
