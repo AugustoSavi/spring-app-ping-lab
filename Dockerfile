@@ -2,7 +2,7 @@
 
 # The build stage runs on the host platform ($BUILDPLATFORM) and produces a
 # platform-independent JAR. The runtime stage runs on the target platform.
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS builder
+FROM --platform=$BUILDPLATFORM maven:3.10.0-eclipse-temurin-27 AS builder
 WORKDIR /src
 COPY pom.xml maven-settings.xml ./
 COPY src ./src
