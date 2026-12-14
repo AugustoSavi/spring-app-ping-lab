@@ -41,10 +41,12 @@ jobs:
       sign_image: ${{ (github.event_name == 'push' && github.ref_name == 'main') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
       # Repo do pipeline é sempre este lab (hardcode).
       pipeline_repo: AugustoSavi/spring-pipeline-lab
-      # Scripts do pipeline seguem a branch do caller: no PR usa a branch
-      # base (github.ref_name seria "<n>/merge"); push/dispatch usam a
-      # branch atual. vars.PIPELINE_REF, se criada, sobrescreve tudo.
-      pipeline_ref: ${{ vars.PIPELINE_REF || (github.event_name == 'pull_request' && github.base_ref || github.ref_name) }}
+      # Scripts do pipeline: no PR usa a branch base (github.ref_name seria
+      # "<n>/merge"); nos demais eventos usa main — push em branch sem
+      # homônima no repo do pipeline (ex.: dependabot/*) NÃO deve virar ref
+      # do checkout (falha "Check out reusable pipeline"). vars.PIPELINE_REF
+      # sobrescreve tudo.
+      pipeline_ref: ${{ vars.PIPELINE_REF || ((github.event_name == 'pull_request' && github.base_ref) || 'main') }}
       pipeline_subpath: ${{ vars.PIPELINE_SUBPATH }}
       image_repo: ${{ vars.IMAGE_REPO || 'localhost:5000/spring-app' }}
     secrets: inherit

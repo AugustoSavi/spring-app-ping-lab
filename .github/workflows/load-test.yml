@@ -50,7 +50,7 @@ jobs:
       # Repo do pipeline é sempre este lab (hardcode); a ref segue a branch
       # selecionada no dispatch (vars.PIPELINE_REF, se criada, sobrescreve).
       pipeline_repo: AugustoSavi/spring-pipeline-lab
-      pipeline_ref: ${{ vars.PIPELINE_REF || github.ref_name }}
+      pipeline_ref: ${{ vars.PIPELINE_REF || 'main' }}
       pipeline_subpath: ${{ vars.PIPELINE_SUBPATH }}
       # Cenário k6 mora em repo próprio (k6-app-ping-lab); o pipeline só executa.
       k6_repo: ${{ vars.K6_REPO || 'AugustoSavi/k6-app-ping-lab' }}
