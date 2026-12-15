@@ -1,5 +1,7 @@
 # Spring application repository
 
+![coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/AugustoSavi/spring-app-ping-lab/main/coverage-badge.json)
+
 Aplicação Spring Boot mínima usada para validar o pipeline. Este repositório
 é autocontido: pipeline e charts são repositórios separados, consumidos por
 variáveis — nada aqui referencia caminho de pasta irmã.
