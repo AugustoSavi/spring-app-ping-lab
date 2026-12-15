@@ -37,8 +37,6 @@ jobs:
       # Publica só no push da main ou no manual com publish=true; PR e
       # push em outras branches só testam/buildam/escaneiam.
       publish: ${{ (github.event_name == 'push' && github.ref_name == 'main') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
-      # Assina (cosign keyless) somente quando publica a imagem.
-      sign_image: ${{ (github.event_name == 'push' && github.ref_name == 'main') || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
       # Repo do pipeline é sempre este lab (hardcode).
       pipeline_repo: AugustoSavi/spring-pipeline-lab
       # Scripts do pipeline: no PR usa a branch base (github.ref_name seria
